@@ -398,7 +398,7 @@ input[type=month]::-webkit-date-and-time-value,input[type=date]::-webkit-date-an
       <form class="card" id="ht-mmform" novalidate>
         <div id="ht-mmres"></div>
         <label for="ht-mmmes">Mês da meta<input id="ht-mmmes" type="month"></label>
-        <label for="ht-mmval">Quantos high tickets você quer fechar neste mês?<input id="ht-mmval" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Ex.: 5"></label>
+        <label for="ht-mmval">Quantos high tickets você quer fechar neste mês?<input id="ht-mmval" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Ex.: 5 (pode ser 0)"></label>
         <div class="err" id="ht-mmerr"></div>
         <div class="row"><button class="btn primary" type="submit" id="ht-mmsave">Salvar minha meta</button><button class="btn" type="button" id="ht-mmdel" hidden>Apagar meta</button></div>
       </form>
@@ -1145,6 +1145,8 @@ $('ht-valor').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,
 function meu(){const d=docs.find(x=>x.id===(ME&&ME.uid));return d&&Array.isArray(d.itens)?d.itens.slice():[]}
 function minhasMetas(){const d=docs.find(x=>x.id===(ME&&ME.uid));return Object.assign({},d&&d.metas&&typeof d.metas==='object'?d.metas:{})}
 function salvar(itens,mm){return FS.doc('ht/'+ME.uid).set({nome:ME.nome,loja:ME.loja,itens:itens,metas:mm||minhasMetas(),atualizado:new Date().toISOString()})}
+const hasP=(r,mes)=>!!(r&&r.metas&&r.metas[mes]!=null&&r.metas[mes]!=='');
+const bat=(q,m)=>m>0&&q>=m;
 const metaL=(l,mes)=>docs.filter(r=>r.loja===l).reduce((a,r)=>a+metaP(r,mes),0);
 const metaVal=()=>metaL($('ht-loja').value,$('ht-mes').value||mesAtual())||'';
 const metaP=(r,mes)=>Math.max(0,Math.floor(+((r&&r.metas&&r.metas[mes])||0)));
@@ -1153,10 +1155,10 @@ const NOMES_MES=['janeiro','fevereiro','março','abril','maio','junho','julho','
 const nmes=m=>NOMES_MES[(+String(m).slice(5,7)||1)-1]||m;
 $('ht-mmmes').value=mesMeta();
 function renderMinha(){const box=$('ht-minha');box.hidden=!ME||!!ME.admin||state!=='ok';if(box.hidden)return;
-  const mes=$('ht-mmmes').value||mesMeta(),eu=docs.find(x=>x.id===ME.uid),n=metaP(eu,mes),q=meu().filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;
-  if(document.activeElement!==$('ht-mmval'))$('ht-mmval').value=n||'';
-  $('ht-mmsave').textContent=n?'Salvar alteração':'Salvar minha meta';$('ht-mmdel').hidden=!n;if(!n){delete $('ht-mmdel').dataset.c;$('ht-mmdel').textContent='Apagar meta'}
-  $('ht-mmres').innerHTML=n?`<div class="who"><div><div class="name">${q} de ${n} high ticket${n>1?'s':''}</div><div class="foot">Sua meta de ${nmes(mes)}</div></div>${q>=n?'<span class="lvl">Meta batida</span>':''}</div><div class="htbar"><i style="width:${Math.min(100,q/n*100)}%"></i></div><div class="foot">${q>=n?'Você bateu a sua meta. Bora superar!':'Faltam <b>'+(n-q)+'</b> para bater a sua meta.'}</div><div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>.</div>`
+  const mes=$('ht-mmmes').value||mesMeta(),eu=docs.find(x=>x.id===ME.uid),n=metaP(eu,mes),h=hasP(eu,mes),q=meu().filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;
+  if(document.activeElement!==$('ht-mmval'))$('ht-mmval').value=h?String(n):'';
+  $('ht-mmsave').textContent=h?'Salvar alteração':'Salvar minha meta';$('ht-mmdel').hidden=!h;if(!h){delete $('ht-mmdel').dataset.c;$('ht-mmdel').textContent='Apagar meta'}
+  $('ht-mmres').innerHTML=h&&!n?`<div class="who"><div><div class="name">Meta de ${nmes(mes)}: 0 high tickets</div><div class="foot">Você já fechou ${q} high ticket${q===1?'':'s'} neste mês.</div></div></div><div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>.</div>`:h?`<div class="who"><div><div class="name">${q} de ${n} high ticket${n>1?'s':''}</div><div class="foot">Sua meta de ${nmes(mes)}</div></div>${bat(q,n)?'<span class="lvl">Meta batida</span>':''}</div><div class="htbar"><i style="width:${Math.min(100,q/n*100)}%"></i></div><div class="foot">${q>=n?'Você bateu a sua meta. Bora superar!':'Faltam <b>'+(n-q)+'</b> para bater a sua meta.'}</div><div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>.</div>`
     :`<div class="foot">Você ainda não definiu sua meta de ${nmes(mes)}. Coloque quantos high tickets quer fechar e acompanhe aqui.</div>`}
 const ini=n=>String(n||'?').trim().split(/\s+/).filter(Boolean).map((w,i,a)=>i===0||i===a.length-1?w[0]:'').join('').toUpperCase().slice(0,2);
 const pnome=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'Sem nome'};
@@ -1184,19 +1186,19 @@ function renderG(mes){const el=$('htg');
     else if(me===0)minha='<div class="minha">Você está em <b>1º lugar</b> na equipe, com <b>'+rows[0].q+' high ticket'+(rows[0].q>1?'s':'')+'</b>. Continue assim!</div>';
     else{const f=rows[me-1].q-rows[me].q+1;minha='<div class="minha">Você está em <b>'+(me+1)+'º lugar</b>. Faltam <b>'+f+' high ticket'+(f>1?'s':'')+'</b> para passar '+esc(pnome(rows[me-1].nome))+'.</div>'}}
   if(ME&&!ME.admin){const eu=docs.find(x=>x.id===ME.uid),n=metaP(eu,mes),mq=me<0?0:rows[me].q;
-    if(n)minha+='<div class="minha">Sua meta de '+nmes(mes)+': <b>'+mq+' de '+n+'</b>'+(mq>=n?' · <span class="hot">Meta batida!</span>':'. Faltam <b>'+(n-mq)+'</b>.')+'</div>'}
-  const pod=[1,0,2].map(k=>{const r=rows[k];if(!r)return '<div></div>';return `<div class="pd p${k+1}"><div class="pos">${k+1}º</div><div class="av">${esc(ini(r.nome))}</div><div class="nm">${esc(pnome(r.nome))}</div><div class="lj">${esc(r.loja)}</div><div class="st"><b>${r.q}${metaP(r.d,mes)?' / '+metaP(r.d,mes):''}</b><small>${brl(r.t)}</small></div></div>`}).join('');
+    if(hasP(eu,mes))minha+='<div class="minha">Sua meta de '+nmes(mes)+': <b>'+mq+' de '+n+'</b>'+(!n?'.':mq>=n?' · <span class="hot">Meta batida!</span>':'. Faltam <b>'+(n-mq)+'</b>.')+'</div>'}
+  const pod=[1,0,2].map(k=>{const r=rows[k];if(!r)return '<div></div>';return `<div class="pd p${k+1}"><div class="pos">${k+1}º</div><div class="av">${esc(ini(r.nome))}</div><div class="nm">${esc(pnome(r.nome))}</div><div class="lj">${esc(r.loja)}</div><div class="st"><b>${r.q}${hasP(r.d,mes)?' / '+metaP(r.d,mes):''}</b><small>${brl(r.t)}</small></div></div>`}).join('');
   const lojasH=lojas.map(l=>{const lq=rows.filter(r=>r.loja===l).reduce((a,r)=>a+r.q,0),m=metaL(l,mes),mxq=Math.max(1,...lojas.map(x=>rows.filter(r=>r.loja===x).reduce((a,r)=>a+r.q,0))),w=m?Math.min(100,lq/m*100):lq/mxq*100;
     return `<div class="lj-row"><div class="top"><span>${esc(l)}${m&&lq>=m?' <span class="hot">Meta batida</span>':''}</span><b>${lq}${m?' / '+m:''}</b></div><div class="mbar"><i style="width:${w}%"></i></div></div>`}).join('');
-  const metasV=docs.map(r=>{const m=metaP(r,mes);if(!m)return null;const q=(Array.isArray(r.itens)?r.itens:[]).filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;return {id:r.id,nome:String(r.nome||'Sem nome'),loja:String(r.loja||''),m:m,q:q,p:q/m}}).filter(Boolean)
-    .sort((a,b)=>b.p-a.p||b.q-a.q).map(x=>`<div class="lj-row"><div class="top"><span>${esc(pnome(x.nome))}${x.id===(ME&&ME.uid)?' (você)':''} <small style="color:var(--muted)">· ${esc(x.loja)}</small>${x.q>=x.m?' <span class="hot">Meta batida</span>':''}</span><b>${x.q} / ${x.m}</b></div><div class="mbar"><i style="width:${Math.min(100,x.p*100)}%"></i></div></div>`).join('');
+  const metasV=docs.map(r=>{const m=metaP(r,mes);if(!hasP(r,mes))return null;const q=(Array.isArray(r.itens)?r.itens:[]).filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;return {id:r.id,nome:String(r.nome||'Sem nome'),loja:String(r.loja||''),m:m,q:q,p:m?q/m:0}}).filter(Boolean)
+    .sort((a,b)=>b.p-a.p||b.q-a.q).map(x=>`<div class="lj-row"><div class="top"><span>${esc(pnome(x.nome))}${x.id===(ME&&ME.uid)?' (você)':''} <small style="color:var(--muted)">· ${esc(x.loja)}</small>${bat(x.q,x.m)?' <span class="hot">Meta batida</span>':''}</span><b>${x.q} / ${x.m}</b></div><div class="mbar"><i style="width:${Math.min(100,x.p*100)}%"></i></div></div>`).join('');
   const top=all.slice().sort((a,b)=>(+b.i.valor)-(+a.i.valor))[0],ult=all.slice().sort((a,b)=>String(b.i.ts||b.i.data).localeCompare(String(a.i.ts||a.i.data))).slice(0,8);
   el.innerHTML=`<div class="hthero"><div class="k">Equipe de Sucesso · ${dbr(mes)}</div><div class="big" id="htbig">${brl(0)}</div>
     <div class="sub2"><div><b>${q}</b>high ticket${q===1?'':'s'}</div><div><b>${rows.length}</b>vendedora${rows.length===1?'':'s'} no ranking</div><div><b>${q?brl(t/q):brl(0)}</b>ticket médio</div></div>
     ${mg?`<div class="mbar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="foot">${pc>=100?'<span class="hot">Meta geral batida!</span> ':''}${q} de ${mg} na meta geral do mês (${pc}%)${q<mg?'. Faltam '+(mg-q)+'.':''}</div>`:'<div class="foot">A meta geral é a soma das metas das vendedoras. Ela aparece quando as vendedoras colocarem as metas delas.</div>'}</div>
     ${minha}
     <section><h2><span class="n">1</span>Pódio do mês</h2>${rows.length?'<div class="podio">'+pod+'</div>':'<div class="lock">Ninguém registrou High Ticket neste mês ainda. Quem vai abrir o placar?</div>'}</section>
-    ${rows.length>3?'<section><h2><span class="n">★</span>Ranking completo</h2><div class="feed">'+rows.slice(3).map((r,k)=>`<div><span>${k+4}º · ${esc(pnome(r.nome))} <small>· ${esc(r.loja)}</small></span><b>${r.q}${metaP(r.d,mes)?' / '+metaP(r.d,mes):''} · ${brl(r.t)}</b></div>`).join('')+'</div></section>':''}
+    ${rows.length>3?'<section><h2><span class="n">★</span>Ranking completo</h2><div class="feed">'+rows.slice(3).map((r,k)=>`<div><span>${k+4}º · ${esc(pnome(r.nome))} <small>· ${esc(r.loja)}</small></span><b>${r.q}${hasP(r.d,mes)?' / '+metaP(r.d,mes):''} · ${brl(r.t)}</b></div>`).join('')+'</div></section>':''}
     ${metasV.length?'<section><h2><span class="n">◎</span>Metas das vendedoras</h2><div class="sub" style="gap:14px">'+metasV+'</div></section>':''}
     <section><h2><span class="n">▲</span>Corrida das lojas</h2><div class="sub" style="gap:14px">${lojasH}</div></section>
     ${top?`<section><h2><span class="n">◆</span>Destaques</h2><div class="dest"><div><small>Maior ticket</small><b>${brl(+top.i.valor)}</b><span>${esc(pnome(top.r.nome))}</span></div><div><small>Mais high tickets</small><b>${rows[0].q}</b><span>${esc(pnome(rows[0].nome))}</span></div><div><small>Loja líder</small><b>${(()=>{const s=lojas.map(l=>[l,rows.filter(r=>r.loja===l).reduce((a,r)=>a+r.q,0)]).sort((a,b)=>b[1]-a[1])[0];return s[1]+' HT'})()}</b><span>${esc(lojas.map(l=>[l,rows.filter(r=>r.loja===l).reduce((a,r)=>a+r.q,0)]).sort((a,b)=>b[1]-a[1])[0][0])}</span></div></div></section>`:''}
@@ -1209,13 +1211,13 @@ function render(){
   renderG(mes);renderMinha();
   if(state!=='ok'){$('ht-meta').innerHTML='';$('ht-rank').innerHTML='<div class="lock">'+(state==='load'?'Carregando os high tickets…':state==='off'?'Entre para ver os high tickets.':'Não foi possível carregar agora. Abra a página de novo mais tarde.')+'</div>';return}
   const rows=docs.filter(r=>r.loja===loja).map(r=>{const it=(Array.isArray(r.itens)?r.itens:[]).filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN);
-    return {id:r.id,nome:String(r.nome||'Sem nome'),it:it,q:it.length,t:it.reduce((a,i)=>a+(+i.valor||0),0),m:metaP(r,mes)}}).filter(r=>r.q>0||r.m>0||r.id===(ME&&ME.uid)).sort((a,b)=>b.q-a.q||b.t-a.t);
+    return {id:r.id,nome:String(r.nome||'Sem nome'),it:it,q:it.length,t:it.reduce((a,i)=>a+(+i.valor||0),0),m:metaP(r,mes),h:hasP(r,mes)}}).filter(r=>r.q>0||r.h||r.id===(ME&&ME.uid)).sort((a,b)=>b.q-a.q||b.t-a.t);
   const q=rows.reduce((a,r)=>a+r.q,0),t=rows.reduce((a,r)=>a+r.t,0),meta=metaL(loja,mes),mx=Math.max(1,...rows.map(r=>r.q));
   $('ht-meta').innerHTML=`<div class="card"><div class="who"><div><div class="name">${q}${meta?' de '+meta:''} high ticket${q===1&&!meta?'':'s'}</div><div class="foot">${esc(loja)} · ${dbr(mes)}${meta?' · meta = soma das vendedoras':''}</div></div>${meta&&q>=meta?'<span class="lvl">Meta batida</span>':''}</div>
     ${meta?`<div class="htbar"><i style="width:${Math.min(100,q/meta*100)}%"></i></div>`:'<div class="foot">A meta da loja é a soma das metas das vendedoras. Ela aparece quando as vendedoras desta loja colocarem as metas delas.</div>'}
     <div class="stats"><div><b>${brl(t)}</b><span>total em high tickets</span></div><div><b>${q?brl(t/q):brl(0)}</b><span>ticket médio</span></div></div></div>`;
-  $('ht-rank').innerHTML=rows.length?rows.map((r,k)=>`<details class="mod"><summary><span class="mt">${k+1}. ${esc(r.nome)}${r.id===(ME&&ME.uid)?' (você)':''}</span><span class="badge${(r.m?r.q>=r.m:k===0&&r.q)?' ok':''}">${r.q}${r.m?' / '+r.m:''} · ${brl(r.t)}</span></summary>
-    <div class="body">${r.m?`<div class="foot">Meta pessoal: ${r.m} high ticket${r.m>1?'s':''}${r.q>=r.m?' · Meta batida!':' · faltam '+(r.m-r.q)}</div>`:''}<div class="htbar"><i style="width:${(r.m?Math.min(1,r.q/r.m):r.q/mx)*100}%"></i></div>${r.it.length?r.it.slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))).map(i=>`<div class="htitem"><div>OS ${esc(i.os)} <span>· ${dbr(i.data)}</span></div><div>${brl(+i.valor)}${r.id===(ME&&ME.uid)?` <button type="button" class="btn sm htdel" data-os="${esc(i.os)}">Remover</button>`:''}</div></div>`).join(''):'<div class="foot">Nenhum high ticket neste mês ainda.</div>'}</div></details>`).join('')
+  $('ht-rank').innerHTML=rows.length?rows.map((r,k)=>`<details class="mod"><summary><span class="mt">${k+1}. ${esc(r.nome)}${r.id===(ME&&ME.uid)?' (você)':''}</span><span class="badge${(r.h?bat(r.q,r.m):k===0&&r.q)?' ok':''}">${r.q}${r.h?' / '+r.m:''} · ${brl(r.t)}</span></summary>
+    <div class="body">${r.h?`<div class="foot">Meta pessoal: ${r.m} high ticket${r.m===1?'':'s'}${!r.m?'':r.q>=r.m?' · Meta batida!':' · faltam '+(r.m-r.q)}</div>`:''}<div class="htbar"><i style="width:${(r.m?Math.min(1,r.q/r.m):r.q/mx)*100}%"></i></div>${r.it.length?r.it.slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))).map(i=>`<div class="htitem"><div>OS ${esc(i.os)} <span>· ${dbr(i.data)}</span></div><div>${brl(+i.valor)}${r.id===(ME&&ME.uid)?` <button type="button" class="btn sm htdel" data-os="${esc(i.os)}">Remover</button>`:''}</div></div>`).join(''):'<div class="foot">Nenhum high ticket neste mês ainda.</div>'}</div></details>`).join('')
     :'<div class="lock">Nenhum high ticket registrado nesta loja neste mês. O primeiro registro aparece aqui.</div>';
 }
 $('ht-loja').addEventListener('change',()=>{$('ht-metaval').value=metaVal();render()});
@@ -1225,11 +1227,11 @@ document.addEventListener('submit',e=>{
     const sb=e.target.querySelector('button');sb.disabled=true;FS.doc('config/ht').set({metas:metas,metasM:mm}).then(()=>toast('Meta de '+nmes(mes)+' salva para '+$('ht-loja').value+': '+n+' high ticket'+(n===1?'':'s')+'.'),()=>toast('Não foi possível salvar a meta. Tente de novo.')).finally(()=>{sb.disabled=false});return}
   if(e.target.id==='ht-mmform'){e.preventDefault();const me2=t=>{$('ht-mmerr').textContent=t};me2('');
     if(!FS||!ME||ME.admin){me2('Entre com seu usuário de vendedora para salvar sua meta.');return}
-    const mes=$('ht-mmmes').value,n=Math.floor(+$('ht-mmval').value.replace(/\D/g,'')||0);
+    const mes=$('ht-mmmes').value,raw=$('ht-mmval').value.replace(/\D/g,''),n=Math.floor(+raw||0);
     if(!/^\d{4}-\d{2}$/.test(mes)){me2('Escolha o mês da meta.');return}
-    if(n<1){me2('Coloque quantos high tickets você quer fechar (no mínimo 1).');return}
+    if(raw===''){me2('Coloque quantos high tickets você quer fechar (pode ser 0).');return}
     const mm=minhasMetas();mm[mes]=n;const btn=e.target.querySelector('button');btn.disabled=true;
-    salvar(meu(),mm).then(()=>{toast('Meta de '+nmes(mes)+' salva: '+n+' high ticket'+(n>1?'s':'')+'. Vamos com tudo, '+String(ME.nome).split(' ')[0]+'!');renderMinha()},
+    salvar(meu(),mm).then(()=>{toast('Meta de '+nmes(mes)+' salva: '+n+' high ticket'+(n===1?'':'s')+'. Vamos com tudo, '+String(ME.nome).split(' ')[0]+'!');renderMinha()},
       ()=>me2('Não foi possível salvar. Confira a internet e tente de novo.')).finally(()=>{btn.disabled=false});return}
   if(e.target.id!=='ht-form')return;e.preventDefault();err('');
   if(!FS||!ME){err('Entre com seu usuário e senha para registrar.');return}

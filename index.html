@@ -400,7 +400,7 @@ input[type=month]::-webkit-date-and-time-value,input[type=date]::-webkit-date-an
         <label for="ht-mmmes">Mês da meta<input id="ht-mmmes" type="month"></label>
         <label for="ht-mmval">Quantos high tickets você quer fechar neste mês?<input id="ht-mmval" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Ex.: 5"></label>
         <div class="err" id="ht-mmerr"></div>
-        <div class="row"><button class="btn primary" type="submit">Salvar minha meta</button></div>
+        <div class="row"><button class="btn primary" type="submit" id="ht-mmsave">Salvar minha meta</button><button class="btn" type="button" id="ht-mmdel" hidden>Apagar meta</button></div>
       </form>
     </section>
     <section id="ht-reg" hidden>
@@ -1155,7 +1155,8 @@ $('ht-mmmes').value=mesMeta();
 function renderMinha(){const box=$('ht-minha');box.hidden=!ME||!!ME.admin||state!=='ok';if(box.hidden)return;
   const mes=$('ht-mmmes').value||mesMeta(),eu=docs.find(x=>x.id===ME.uid),n=metaP(eu,mes),q=meu().filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;
   if(document.activeElement!==$('ht-mmval'))$('ht-mmval').value=n||'';
-  $('ht-mmres').innerHTML=n?`<div class="who"><div><div class="name">${q} de ${n} high ticket${n>1?'s':''}</div><div class="foot">Sua meta de ${nmes(mes)}</div></div>${q>=n?'<span class="lvl">Meta batida</span>':''}</div><div class="htbar"><i style="width:${Math.min(100,q/n*100)}%"></i></div><div class="foot">${q>=n?'Você bateu a sua meta. Bora superar!':'Faltam <b>'+(n-q)+'</b> para bater a sua meta.'}</div>`
+  $('ht-mmsave').textContent=n?'Salvar alteração':'Salvar minha meta';$('ht-mmdel').hidden=!n;if(!n){delete $('ht-mmdel').dataset.c;$('ht-mmdel').textContent='Apagar meta'}
+  $('ht-mmres').innerHTML=n?`<div class="who"><div><div class="name">${q} de ${n} high ticket${n>1?'s':''}</div><div class="foot">Sua meta de ${nmes(mes)}</div></div>${q>=n?'<span class="lvl">Meta batida</span>':''}</div><div class="htbar"><i style="width:${Math.min(100,q/n*100)}%"></i></div><div class="foot">${q>=n?'Você bateu a sua meta. Bora superar!':'Faltam <b>'+(n-q)+'</b> para bater a sua meta.'}</div><div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>.</div>`
     :`<div class="foot">Você ainda não definiu sua meta de ${nmes(mes)}. Coloque quantos high tickets quer fechar e acompanhe aqui.</div>`}
 const ini=n=>String(n||'?').trim().split(/\s+/).filter(Boolean).map((w,i,a)=>i===0||i===a.length-1?w[0]:'').join('').toUpperCase().slice(0,2);
 const pnome=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'Sem nome'};
@@ -1242,6 +1243,11 @@ document.addEventListener('submit',e=>{
     ()=>err('Não foi possível salvar. Confira a internet e tente de novo.')).finally(()=>{btn.disabled=false});
 });
 document.addEventListener('click',e=>{const sh=e.target.closest('.segh');if(sh){HV=sh.dataset.h;render();return}
+  if(e.target.id==='ht-mmdel'){const bd=e.target;if(!FS||!ME||ME.admin)return;
+    if(!bd.dataset.c){bd.dataset.c='1';bd.textContent='Confirmar: apagar';return}
+    const mes=$('ht-mmmes').value||mesMeta(),mm=minhasMetas();delete mm[mes];bd.disabled=true;
+    salvar(meu(),mm).then(()=>{delete bd.dataset.c;bd.textContent='Apagar meta';$('ht-mmval').value='';toast('Sua meta de '+nmes(mes)+' foi apagada.');renderMinha()},
+      ()=>{$('ht-mmerr').textContent='Não foi possível apagar. Confira a internet e tente de novo.'}).finally(()=>{bd.disabled=false});return}
   if(e.target.id==='ht-cta'){$('ht-reg').hidden=false;$('ht-cta').hidden=true;$('ht-os').focus();return}
   if(e.target.id==='ht-cancel'){$('ht-reg').hidden=true;$('ht-cta').hidden=!ME||!!ME.admin;err('');return}
   const b=e.target.closest('.htdel');if(!b||!FS||!ME)return;

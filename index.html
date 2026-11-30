@@ -106,8 +106,10 @@ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .trow .mid b{display:block}
 .trow .mid span,.trow small{font-size:12px;color:var(--muted)}
 .trow .tr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-variant-numeric:tabular-nums}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:4px}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:4px}
 .tab{font:inherit;font-family:var(--display);font-weight:800;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:transparent;border:0;border-radius:7px;padding:11px 4px;cursor:pointer}
+.tab[hidden]{display:none}
+.tabs:has(#tab-gestao:not([hidden])) .tab{font-size:10px;letter-spacing:.02em;white-space:nowrap;padding:11px 2px}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .tab:focus-visible,.qo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .prog{display:flex;flex-direction:column;gap:6px}
@@ -253,6 +255,7 @@ input[type=month]::-webkit-date-and-time-value,input[type=date]::-webkit-date-an
     <button class="tab" type="button" data-tab="montar" aria-pressed="true">Orçamento</button>
     <button class="tab" type="button" data-tab="treinamento" aria-pressed="false">Treinamento</button>
     <button class="tab" type="button" data-tab="high-ticket" aria-pressed="false">High Ticket</button>
+    <button class="tab" type="button" data-tab="gestao" aria-pressed="false" id="tab-gestao" hidden>Gestão</button>
   </nav>
   <div class="row" id="sessao" hidden><span class="foot" id="quem"></span><span class="row"><button class="btn sm" type="button" id="sair" hidden>Sair do meu login</button><button class="btn sm" type="button" id="sairloja">Sair da loja</button></span></div>
 
@@ -355,7 +358,14 @@ input[type=month]::-webkit-date-and-time-value,input[type=date]::-webkit-date-an
       <p class="lead" style="margin:0">Visível só para o gestor. Mostra cada vendedora e o nível dela no treinamento.</p>
       <div class="mods" id="teamlist"><div class="lock">Carregando a equipe…</div></div>
     </section>
-    <section id="admin" hidden>
+  </div>
+
+  <div class="view" id="v-gestao" hidden>
+    <div>
+      <h1>Gestão</h1>
+      <p class="lead">Área só do gestor: cadastro de vendedoras e lojas, e importação da tabela de preços.</p>
+    </div>
+    <section id="admin">
       <h2><span class="n">+</span>Vendedoras e acessos</h2>
       <form class="card" id="adform" novalidate>
         <label for="ad-tipo">Tipo de acesso<select id="ad-tipo"><option value="vendedora">Vendedora (treinamento e high ticket)</option><option value="loja">Loja (abre o sistema e a tabela de preços)</option></select></label>
@@ -981,7 +991,9 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('.tab'); if(t){location.hash=t.dataset.tab;show(t.dataset.tab)}
 });
 let ME=null,LOJA=null,CURV='montar';
-function show(v){if(v!=='treinamento'&&v!=='high-ticket')v='montar';CURV=v;const lock=v!=='montar'&&!ME,g=id=>document.getElementById(id);
+const ehGestor=()=>!!((ME&&ME.admin)||(!ME&&LOJA&&LOJA.tipo==='admin'));
+function show(v){if(v!=='treinamento'&&v!=='high-ticket'&&v!=='gestao')v='montar';if(v==='gestao'&&!ehGestor())v='montar';CURV=v;const lock=v!=='montar'&&!ME,g=id=>document.getElementById(id);
+  g('v-gestao').hidden=lock||v!=='gestao';g('tab-gestao').hidden=!ehGestor();
   g('v-montar').hidden=v!=='montar';g('v-treino').hidden=lock||v!=='treinamento';g('v-ht').hidden=lock||v!=='high-ticket';
   g('login').hidden=!lock;g('bar').hidden=v!=='montar';g('sessao').hidden=!LOJA;
   document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===v)))}
@@ -1030,7 +1042,7 @@ function sessao(){document.querySelector('.wrap').classList.toggle('fechado',!LO
   const base=LOJA?(LOJA.tipo==='admin'?'Gestão':(LOJA.loja||LOJA.nome)):'';
   $('quem').textContent=base+(ME&&!ME.admin?' · '+ME.nome:'');$('sair').hidden=!ME;
   $('semcat').hidden=!LOJA||Object.keys(L).length>0;
-  $('equipe').hidden=!(ME&&ME.admin);$('admin').hidden=!(ME&&ME.admin);
+  $('equipe').hidden=!(ME&&ME.admin);
   if(TV!==null)fechar();else{temasHome();progress();ficha()}
   oticaPadrao();if(window.htUser)window.htUser();show(CURV)}
 if(!cfgOk){gtErr('O acesso ainda não está ligado. Falta configurar o Firebase neste site.')}

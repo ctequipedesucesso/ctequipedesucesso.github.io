@@ -1133,7 +1133,7 @@ $('ht-valor').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,
 function meu(){const d=docs.find(x=>x.id===(ME&&ME.uid));return d&&Array.isArray(d.itens)?d.itens.slice():[]}
 function minhasMetas(){const d=docs.find(x=>x.id===(ME&&ME.uid));return Object.assign({},d&&d.metas&&typeof d.metas==='object'?d.metas:{})}
 function salvar(itens,mm){return FS.doc('ht/'+ME.uid).set({nome:ME.nome,loja:ME.loja,itens:itens,metas:mm||minhasMetas(),atualizado:new Date().toISOString()})}
-const metaL=(l,mes)=>{const mm=metasM[mes];const v=mm&&mm[l]!=null?mm[l]:(mes<='2026-11'?metas[l]:0);return Math.max(0,Math.floor(+v||0))};
+const metaL=(l,mes)=>docs.filter(r=>r.loja===l).reduce((a,r)=>a+metaP(r,mes),0);
 const metaVal=()=>metaL($('ht-loja').value,$('ht-mes').value||mesAtual())||'';
 const metaP=(r,mes)=>Math.max(0,Math.floor(+((r&&r.metas&&r.metas[mes])||0)));
 const mesMeta=()=>{const d=new Date();if(d.getDate()>=20)d.setMonth(d.getMonth()+1,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
@@ -1180,7 +1180,7 @@ function renderG(mes){const el=$('htg');
   const top=all.slice().sort((a,b)=>(+b.i.valor)-(+a.i.valor))[0],ult=all.slice().sort((a,b)=>String(b.i.ts||b.i.data).localeCompare(String(a.i.ts||a.i.data))).slice(0,8);
   el.innerHTML=`<div class="hthero"><div class="k">Equipe de Sucesso · ${dbr(mes)}</div><div class="big" id="htbig">${brl(0)}</div>
     <div class="sub2"><div><b>${q}</b>high ticket${q===1?'':'s'}</div><div><b>${rows.length}</b>vendedora${rows.length===1?'':'s'} no ranking</div><div><b>${q?brl(t/q):brl(0)}</b>ticket médio</div></div>
-    ${mg?`<div class="mbar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="foot">${pc>=100?'<span class="hot">Meta geral batida!</span> ':''}${q} de ${mg} na meta geral do mês (${pc}%)${q<mg?'. Faltam '+(mg-q)+'.':''}</div>`:'<div class="foot">A meta geral aparece quando o gestor define as metas das lojas.</div>'}</div>
+    ${mg?`<div class="mbar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="foot">${pc>=100?'<span class="hot">Meta geral batida!</span> ':''}${q} de ${mg} na meta geral do mês (${pc}%)${q<mg?'. Faltam '+(mg-q)+'.':''}</div>`:'<div class="foot">A meta geral é a soma das metas das vendedoras. Ela aparece quando as vendedoras colocarem as metas delas.</div>'}</div>
     ${minha}
     <section><h2><span class="n">1</span>Pódio do mês</h2>${rows.length?'<div class="podio">'+pod+'</div>':'<div class="lock">Ninguém registrou High Ticket neste mês ainda. Quem vai abrir o placar?</div>'}</section>
     ${rows.length>3?'<section><h2><span class="n">★</span>Ranking completo</h2><div class="feed">'+rows.slice(3).map((r,k)=>`<div><span>${k+4}º · ${esc(pnome(r.nome))} <small>· ${esc(r.loja)}</small></span><b>${r.q}${metaP(r.d,mes)?' / '+metaP(r.d,mes):''} · ${brl(r.t)}</b></div>`).join('')+'</div></section>':''}
@@ -1198,8 +1198,8 @@ function render(){
   const rows=docs.filter(r=>r.loja===loja).map(r=>{const it=(Array.isArray(r.itens)?r.itens:[]).filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN);
     return {id:r.id,nome:String(r.nome||'Sem nome'),it:it,q:it.length,t:it.reduce((a,i)=>a+(+i.valor||0),0),m:metaP(r,mes)}}).filter(r=>r.q>0||r.m>0||r.id===(ME&&ME.uid)).sort((a,b)=>b.q-a.q||b.t-a.t);
   const q=rows.reduce((a,r)=>a+r.q,0),t=rows.reduce((a,r)=>a+r.t,0),meta=metaL(loja,mes),mx=Math.max(1,...rows.map(r=>r.q));
-  $('ht-meta').innerHTML=`<div class="card"><div class="who"><div><div class="name">${q}${meta?' de '+meta:''} high ticket${q===1&&!meta?'':'s'}</div><div class="foot">${esc(loja)} · ${dbr(mes)}</div></div>${meta&&q>=meta?'<span class="lvl">Meta batida</span>':''}</div>
-    ${meta?`<div class="htbar"><i style="width:${Math.min(100,q/meta*100)}%"></i></div>`:'<div class="foot">Meta do mês ainda não definida para esta loja.</div>'}
+  $('ht-meta').innerHTML=`<div class="card"><div class="who"><div><div class="name">${q}${meta?' de '+meta:''} high ticket${q===1&&!meta?'':'s'}</div><div class="foot">${esc(loja)} · ${dbr(mes)}${meta?' · meta = soma das vendedoras':''}</div></div>${meta&&q>=meta?'<span class="lvl">Meta batida</span>':''}</div>
+    ${meta?`<div class="htbar"><i style="width:${Math.min(100,q/meta*100)}%"></i></div>`:'<div class="foot">A meta da loja é a soma das metas das vendedoras. Ela aparece quando as vendedoras desta loja colocarem as metas delas.</div>'}
     <div class="stats"><div><b>${brl(t)}</b><span>total em high tickets</span></div><div><b>${q?brl(t/q):brl(0)}</b><span>ticket médio</span></div></div></div>`;
   $('ht-rank').innerHTML=rows.length?rows.map((r,k)=>`<details class="mod"><summary><span class="mt">${k+1}. ${esc(r.nome)}${r.id===(ME&&ME.uid)?' (você)':''}</span><span class="badge${(r.m?r.q>=r.m:k===0&&r.q)?' ok':''}">${r.q}${r.m?' / '+r.m:''} · ${brl(r.t)}</span></summary>
     <div class="body">${r.m?`<div class="foot">Meta pessoal: ${r.m} high ticket${r.m>1?'s':''}${r.q>=r.m?' · Meta batida!':' · faltam '+(r.m-r.q)}</div>`:''}<div class="htbar"><i style="width:${(r.m?Math.min(1,r.q/r.m):r.q/mx)*100}%"></i></div>${r.it.length?r.it.slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))).map(i=>`<div class="htitem"><div>OS ${esc(i.os)} <span>· ${dbr(i.data)}</span></div><div>${brl(+i.valor)}${r.id===(ME&&ME.uid)?` <button type="button" class="btn sm htdel" data-os="${esc(i.os)}">Remover</button>`:''}</div></div>`).join(''):'<div class="foot">Nenhum high ticket neste mês ainda.</div>'}</div></details>`).join('')
@@ -1236,7 +1236,7 @@ document.addEventListener('click',e=>{const sh=e.target.closest('.segh');if(sh){
   if(!b.dataset.c){b.dataset.c='1';b.textContent='Confirmar remoção';return}
   b.disabled=true;salvar(meu().filter(i=>i&&i.os!==b.dataset.os)).catch(()=>{b.disabled=false;b.textContent='Não foi possível remover'})});
 render();
-window.htUser=function(){$('ht-metaform').hidden=!(ME&&ME.admin);$('ht-reg').hidden=true;$('ht-cta').hidden=!ME||!!ME.admin;
+window.htUser=function(){$('ht-metaform').hidden=true;$('ht-reg').hidden=true;$('ht-cta').hidden=!ME||!!ME.admin;
   if(ME&&LOJAS.includes(ME.loja))$('ht-loja').value=ME.loja;if(!ME){docs=[];metas={};state='off'}render()};
 window.htStart=function(){state='load';render();const t=setTimeout(()=>{if(state==='load'){state='fail';render()}},10000);
   seen=null;const a=FS.collection('ht').onSnapshot(sn=>{clearTimeout(t);state='ok';docs=sn.docs.map(d=>Object.assign({id:d.id},d.data()||{}));novos();render()},()=>{clearTimeout(t);state='fail';render()});

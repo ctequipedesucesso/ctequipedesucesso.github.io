@@ -1146,6 +1146,8 @@ function meu(){const d=docs.find(x=>x.id===(ME&&ME.uid));return d&&Array.isArray
 function minhasMetas(){const d=docs.find(x=>x.id===(ME&&ME.uid));return Object.assign({},d&&d.metas&&typeof d.metas==='object'?d.metas:{})}
 function salvar(itens,mm){return FS.doc('ht/'+ME.uid).set({nome:ME.nome,loja:ME.loja,itens:itens,metas:mm||minhasMetas(),atualizado:new Date().toISOString()})}
 const hasP=(r,mes)=>!!(r&&r.metas&&r.metas[mes]!=null&&r.metas[mes]!=='');
+const DIA_TRAVA=5;
+const travada=mes=>{const d=new Date(),cur=d.getFullYear()+'-'+pad(d.getMonth()+1);return mes<cur||(mes===cur&&d.getDate()>DIA_TRAVA)};
 const bat=(q,m)=>m>0&&q>=m;
 const metaL=(l,mes)=>docs.filter(r=>r.loja===l).reduce((a,r)=>a+metaP(r,mes),0);
 const metaVal=()=>metaL($('ht-loja').value,$('ht-mes').value||mesAtual())||'';
@@ -1157,9 +1159,11 @@ $('ht-mmmes').value=mesMeta();
 function renderMinha(){const box=$('ht-minha');box.hidden=!ME||!!ME.admin||state!=='ok';if(box.hidden)return;
   const mes=$('ht-mmmes').value||mesMeta(),eu=docs.find(x=>x.id===ME.uid),n=metaP(eu,mes),h=hasP(eu,mes),q=meu().filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;
   if(document.activeElement!==$('ht-mmval'))$('ht-mmval').value=h?String(n):'';
-  $('ht-mmsave').textContent=h?'Salvar alteração':'Salvar minha meta';$('ht-mmdel').hidden=!h;if(!h){delete $('ht-mmdel').dataset.c;$('ht-mmdel').textContent='Apagar meta'}
-  $('ht-mmres').innerHTML=h&&!n?`<div class="who"><div><div class="name">Meta de ${nmes(mes)}: 0 high tickets</div><div class="foot">Você já fechou ${q} high ticket${q===1?'':'s'} neste mês.</div></div></div><div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>.</div>`:h?`<div class="who"><div><div class="name">${q} de ${n} high ticket${n>1?'s':''}</div><div class="foot">Sua meta de ${nmes(mes)}</div></div>${bat(q,n)?'<span class="lvl">Meta batida</span>':''}</div><div class="htbar"><i style="width:${Math.min(100,q/n*100)}%"></i></div><div class="foot">${q>=n?'Você bateu a sua meta. Bora superar!':'Faltam <b>'+(n-q)+'</b> para bater a sua meta.'}</div><div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>.</div>`
-    :`<div class="foot">Você ainda não definiu sua meta de ${nmes(mes)}. Coloque quantos high tickets quer fechar e acompanhe aqui.</div>`}
+  const tv=travada(mes);$('ht-mmval').disabled=tv;$('ht-mmsave').hidden=tv;
+  $('ht-mmsave').textContent=h?'Salvar alteração':'Salvar minha meta';$('ht-mmdel').hidden=!h||tv;if(!h){delete $('ht-mmdel').dataset.c;$('ht-mmdel').textContent='Apagar meta'}
+  const aviso=tv?`<div class="foot">Meta travada: o prazo para mudar terminou no dia ${DIA_TRAVA} de ${nmes(mes)}.</div>`:`<div class="foot">Para mudar, troque o número abaixo e toque em <b>Salvar alteração</b>. Dá para mudar até o dia ${DIA_TRAVA} de ${nmes(mes)}.</div>`;
+  $('ht-mmres').innerHTML=h&&!n?`<div class="who"><div><div class="name">Meta de ${nmes(mes)}: 0 high tickets</div><div class="foot">Você já fechou ${q} high ticket${q===1?'':'s'} neste mês.</div></div></div>${aviso}`:h?`<div class="who"><div><div class="name">${q} de ${n} high ticket${n>1?'s':''}</div><div class="foot">Sua meta de ${nmes(mes)}</div></div>${bat(q,n)?'<span class="lvl">Meta batida</span>':''}</div><div class="htbar"><i style="width:${Math.min(100,q/n*100)}%"></i></div><div class="foot">${q>=n?'Você bateu a sua meta. Bora superar!':'Faltam <b>'+(n-q)+'</b> para bater a sua meta.'}</div>${aviso}`
+    :tv?`<div class="foot">Você não definiu meta para ${nmes(mes)}. O prazo para colocar a meta terminou no dia ${DIA_TRAVA}.</div>`:`<div class="foot">Você ainda não definiu sua meta de ${nmes(mes)}. Coloque quantos high tickets quer fechar e acompanhe aqui. <b>Você pode colocar ou mudar a meta até o dia ${DIA_TRAVA} de ${nmes(mes)}.</b></div>`}
 const ini=n=>String(n||'?').trim().split(/\s+/).filter(Boolean).map((w,i,a)=>i===0||i===a.length-1?w[0]:'').join('').toUpperCase().slice(0,2);
 const pnome=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1][0]+'.':w[0]||'Sem nome'};
 function quando(i){const d=i.ts?new Date(i.ts):null,h=hoje();if(d&&!isNaN(d)){const m=Math.round((Date.now()-d)/60000);if(m<1)return 'agora';if(m<60)return 'há '+m+' min';if(m<1440)return 'há '+Math.round(m/60)+' h'}
@@ -1229,6 +1233,7 @@ document.addEventListener('submit',e=>{
     if(!FS||!ME||ME.admin){me2('Entre com seu usuário de vendedora para salvar sua meta.');return}
     const mes=$('ht-mmmes').value,raw=$('ht-mmval').value.replace(/\D/g,''),n=Math.floor(+raw||0);
     if(!/^\d{4}-\d{2}$/.test(mes)){me2('Escolha o mês da meta.');return}
+    if(travada(mes)){me2('A meta de '+nmes(mes)+' está travada. O prazo para colocar ou mudar terminou no dia '+DIA_TRAVA+'.');return}
     if(raw===''){me2('Coloque quantos high tickets você quer fechar (pode ser 0).');return}
     const mm=minhasMetas();mm[mes]=n;const btn=e.target.querySelector('button');btn.disabled=true;
     salvar(meu(),mm).then(()=>{toast('Meta de '+nmes(mes)+' salva: '+n+' high ticket'+(n===1?'':'s')+'. Vamos com tudo, '+String(ME.nome).split(' ')[0]+'!');renderMinha()},
@@ -1247,7 +1252,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{const sh=e.target.closest('.segh');if(sh){HV=sh.dataset.h;render();return}
   if(e.target.id==='ht-mmdel'){const bd=e.target;if(!FS||!ME||ME.admin)return;
     if(!bd.dataset.c){bd.dataset.c='1';bd.textContent='Confirmar: apagar';return}
-    const mes=$('ht-mmmes').value||mesMeta(),mm=minhasMetas();delete mm[mes];bd.disabled=true;
+    const mes=$('ht-mmmes').value||mesMeta();if(travada(mes)){$('ht-mmerr').textContent='A meta de '+nmes(mes)+' está travada.';return}const mm=minhasMetas();delete mm[mes];bd.disabled=true;
     salvar(meu(),mm).then(()=>{delete bd.dataset.c;bd.textContent='Apagar meta';$('ht-mmval').value='';toast('Sua meta de '+nmes(mes)+' foi apagada.');renderMinha()},
       ()=>{$('ht-mmerr').textContent='Não foi possível apagar. Confira a internet e tente de novo.'}).finally(()=>{bd.disabled=false});return}
   if(e.target.id==='ht-cta'){$('ht-reg').hidden=false;$('ht-cta').hidden=true;$('ht-os').focus();return}

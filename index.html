@@ -192,6 +192,7 @@ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pd .st small{font-size:11px;color:var(--muted)}
 .pd.p1 .st{height:120px;background:linear-gradient(180deg,rgba(255,154,60,.35),var(--surface-2))}
 .pd.p2 .st{height:92px}.pd.p3 .st{height:72px}
+.pd.vaga{opacity:.45}
 .pd .pos{font-family:var(--display);font-weight:800;font-size:13px;color:var(--accent)}
 .lj-row{display:flex;flex-direction:column;gap:6px}
 .lj-row .top{display:flex;justify-content:space-between;gap:10px;font-size:14px}
@@ -1191,7 +1192,7 @@ function renderG(mes){const el=$('htg');
     else{const f=rows[me-1].q-rows[me].q+1;minha='<div class="minha">Você está em <b>'+(me+1)+'º lugar</b>. Faltam <b>'+f+' high ticket'+(f>1?'s':'')+'</b> para passar '+esc(pnome(rows[me-1].nome))+'.</div>'}}
   if(ME&&!ME.admin){const eu=docs.find(x=>x.id===ME.uid),n=metaP(eu,mes),mq=me<0?0:rows[me].q;
     if(hasP(eu,mes))minha+='<div class="minha">Sua meta de '+nmes(mes)+': <b>'+mq+' de '+n+'</b>'+(!n?'.':mq>=n?' · <span class="hot">Meta batida!</span>':'. Faltam <b>'+(n-mq)+'</b>.')+'</div>'}
-  const pod=[1,0,2].map(k=>{const r=rows[k];if(!r)return '<div></div>';return `<div class="pd p${k+1}"><div class="pos">${k+1}º</div><div class="av">${esc(ini(r.nome))}</div><div class="nm">${esc(pnome(r.nome))}</div><div class="lj">${esc(r.loja)}</div><div class="st"><b>${r.q}${hasP(r.d,mes)?' / '+metaP(r.d,mes):''}</b><small>${brl(r.t)}</small></div></div>`}).join('');
+  const pod=[1,0,2].map(k=>{const r=rows[k];if(!r)return `<div class="pd p${k+1} vaga"><div class="pos">${k+1}º</div><div class="av">?</div><div class="nm">Lugar livre</div><div class="lj">Registre um high ticket</div><div class="st"><b>–</b><small>&nbsp;</small></div></div>`;return `<div class="pd p${k+1}"><div class="pos">${k+1}º</div><div class="av">${esc(ini(r.nome))}</div><div class="nm">${esc(pnome(r.nome))}</div><div class="lj">${esc(r.loja)}</div><div class="st"><b>${r.q}${hasP(r.d,mes)?' / '+metaP(r.d,mes):''}</b><small>${brl(r.t)}</small></div></div>`}).join('');
   const lojasH=lojas.map(l=>{const lq=rows.filter(r=>r.loja===l).reduce((a,r)=>a+r.q,0),m=metaL(l,mes),mxq=Math.max(1,...lojas.map(x=>rows.filter(r=>r.loja===x).reduce((a,r)=>a+r.q,0))),w=m?Math.min(100,lq/m*100):lq/mxq*100;
     return `<div class="lj-row"><div class="top"><span>${esc(l)}${m&&lq>=m?' <span class="hot">Meta batida</span>':''}</span><b>${lq}${m?' / '+m:''}</b></div><div class="mbar"><i style="width:${w}%"></i></div></div>`}).join('');
   const metasV=docs.map(r=>{const m=metaP(r,mes);if(!hasP(r,mes))return null;const q=(Array.isArray(r.itens)?r.itens:[]).filter(i=>i&&String(i.data||'').slice(0,7)===mes&&+i.valor>=MIN).length;return {id:r.id,nome:String(r.nome||'Sem nome'),loja:String(r.loja||''),m:m,q:q,p:m?q/m:0}}).filter(Boolean)
@@ -1201,7 +1202,7 @@ function renderG(mes){const el=$('htg');
     <div class="sub2"><div><b>${q}</b>high ticket${q===1?'':'s'}</div><div><b>${rows.length}</b>vendedora${rows.length===1?'':'s'} no ranking</div><div><b>${q?brl(t/q):brl(0)}</b>ticket médio</div></div>
     ${mg?`<div class="mbar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="foot">${pc>=100?'<span class="hot">Meta geral batida!</span> ':''}${q} de ${mg} na meta geral do mês (${pc}%)${q<mg?'. Faltam '+(mg-q)+'.':''}</div>`:'<div class="foot">A meta geral é a soma das metas das vendedoras. Ela aparece quando as vendedoras colocarem as metas delas.</div>'}</div>
     ${minha}
-    <section><h2><span class="n">1</span>Pódio do mês</h2>${rows.length?'<div class="podio">'+pod+'</div>':'<div class="lock">Ninguém registrou High Ticket neste mês ainda. Quem vai abrir o placar?</div>'}</section>
+    <section><h2><span class="n">1</span>Pódio do mês</h2>${rows.length?'':'<div class="lock">Ninguém registrou High Ticket neste mês ainda. Quem vai abrir o placar?</div>'}<div class="podio">${pod}</div><div class="foot" style="text-align:center">A posição é pela quantidade de high tickets. Em caso de empate, fica na frente quem tem o maior valor total.</div></section>
     ${rows.length>3?'<section><h2><span class="n">★</span>Ranking completo</h2><div class="feed">'+rows.slice(3).map((r,k)=>`<div><span>${k+4}º · ${esc(pnome(r.nome))} <small>· ${esc(r.loja)}</small></span><b>${r.q}${hasP(r.d,mes)?' / '+metaP(r.d,mes):''} · ${brl(r.t)}</b></div>`).join('')+'</div></section>':''}
     ${metasV.length?'<section><h2><span class="n">◎</span>Metas das vendedoras</h2><div class="sub" style="gap:14px">'+metasV+'</div></section>':''}
     <section><h2><span class="n">▲</span>Corrida das lojas</h2><div class="sub" style="gap:14px">${lojasH}</div></section>
